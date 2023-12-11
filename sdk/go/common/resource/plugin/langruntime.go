@@ -16,6 +16,7 @@ package plugin
 
 import (
 	"context"
+	"fmt"
 	"io"
 
 	"github.com/blang/semver"
@@ -23,7 +24,64 @@ import (
 	"github.com/pulumi/pulumi/sdk/v3/go/common/resource"
 	"github.com/pulumi/pulumi/sdk/v3/go/common/resource/config"
 	"github.com/pulumi/pulumi/sdk/v3/go/common/workspace"
+	pulumirpc "github.com/pulumi/pulumi/sdk/v3/proto/go"
+	structpb "google.golang.org/protobuf/types/known/structpb"
 )
+
+// ProgramInfo contains minimal information about the program to be run.
+type ProgramInfo struct {
+	root       string
+	program    string
+	entryPoint string
+	options    map[string]any
+}
+
+func NewProgramInfo(rootDirectory, programDirectory, entryPoint string, options map[string]any) ProgramInfo {
+	return ProgramInfo{
+		root:       rootDirectory,
+		program:    programDirectory,
+		entryPoint: entryPoint,
+		options:    options,
+	}
+}
+
+// The programs root directory, i.e. where the Pulumi.yaml file is.
+func (info ProgramInfo) RootDirectory() string {
+	return info.root
+}
+
+// The programs directory, generally the same or a subdirectory of the root directory.
+func (info ProgramInfo) ProgramDirectory() string {
+	return info.program
+}
+
+// The programs main entrypoint, i.e. the path to the main program file relative to program directory.
+func (info ProgramInfo) EntryPoint() string {
+	return info.entryPoint
+}
+
+// Execution runtime options for the program.
+func (info ProgramInfo) Options() map[string]any {
+	return info.options
+}
+
+func (info ProgramInfo) String() string {
+	return fmt.Sprintf("root=%s, program=%s, entryPoint=%s", info.root, info.program, info.entryPoint)
+}
+
+func (info ProgramInfo) Marshal() (*pulumirpc.ProgramInfo, error) {
+	opts, err := structpb.NewStruct(info.options)
+	if err != nil {
+		return nil, fmt.Errorf("failed to marshal options: %w", err)
+	}
+
+	return &pulumirpc.ProgramInfo{
+		RootDirectory:    info.root,
+		ProgramDirectory: info.program,
+		EntryPoint:       info.entryPoint,
+		Options:          opts,
+	}, nil
+}
 
 // LanguageRuntime is a convenient interface for interacting with language runtime plugins.  These tend to be
 // dynamically loaded as plugins, although this interface hides this fact from the calling code.
@@ -31,7 +89,7 @@ type LanguageRuntime interface {
 	// Closer closes any underlying OS resources associated with this plugin (like processes, RPC channels, etc).
 	io.Closer
 	// GetRequiredPlugins computes the complete set of anticipated plugins required by a program.
-	GetRequiredPlugins(info ProgInfo) ([]workspace.PluginSpec, error)
+	GetRequiredPlugins(project string, info ProgramInfo) ([]workspace.PluginSpec, error)
 	// Run executes a program in the language runtime for planning or deployment purposes.  If
 	// info.DryRun is true, the code must not assume that side-effects or final values resulting
 	// from resource deployments are actually available.  If it is false, on the other hand, a real
@@ -44,13 +102,13 @@ type LanguageRuntime interface {
 	GetPluginInfo() (workspace.PluginInfo, error)
 
 	// InstallDependencies will install dependencies for the project, e.g. by running `npm install` for nodejs projects.
-	InstallDependencies(pwd, main string) error
+	InstallDependencies(info ProgramInfo) error
 
 	// About returns information about the language runtime.
 	About() (AboutInfo, error)
 
 	// GetProgramDependencies returns information about the dependencies for the given program.
-	GetProgramDependencies(info ProgInfo, transitiveDependencies bool) ([]DependencyInfo, error)
+	GetProgramDependencies(info ProgramInfo, transitiveDependencies bool) ([]DependencyInfo, error)
 
 	// RunPlugin executes a plugin program and returns its result asynchronously.
 	RunPlugin(info RunPluginInfo) (io.Reader, io.Reader, context.CancelFunc, error)
@@ -85,26 +143,19 @@ type AboutInfo struct {
 }
 
 type RunPluginInfo struct {
-	Pwd     string
-	Program string
-	Args    []string
-	Env     []string
-}
-
-// ProgInfo contains minimal information about the program to be run.
-type ProgInfo struct {
-	Proj    *workspace.Project // the program project/package.
-	Pwd     string             // the program's working directory.
-	Program string             // the path to the program to execute.
+	Info             ProgramInfo
+	WorkingDirectory string
+	Args             []string
+	Env              []string
 }
 
 // RunInfo contains all of the information required to perform a plan or deployment operation.
 type RunInfo struct {
+	Info              ProgramInfo           // the information about the program to run.
 	MonitorAddress    string                // the RPC address to the host resource monitor.
 	Project           string                // the project name housing the program being run.
 	Stack             string                // the stack name being evaluated.
 	Pwd               string                // the program's working directory.
-	Program           string                // the path to the program to execute.
 	Args              []string              // any arguments to pass to the program.
 	Config            map[config.Key]string // the configuration variables to apply before running.
 	ConfigSecretKeys  []config.Key          // the configuration keys that have secret values.
