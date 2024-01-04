@@ -356,20 +356,14 @@ func (h *langhost) About() (AboutInfo, error) {
 }
 
 func (h *langhost) GetProgramDependencies(info ProgramInfo, transitiveDependencies bool) ([]DependencyInfo, error) {
-	proj := string(info.Proj.Name)
-	prefix := fmt.Sprintf("langhost[%v].GetProgramDependencies(proj=%s,pwd=%s,program=%s,transitiveDependencies=%t)",
-		h.runtime, proj, info.Pwd, info.Program, transitiveDependencies)
-
+	prefix := info.String()
 	minfo, err := info.Marshal()
 	if err != nil {
 		return nil, err
 	}
 
-	logging.V(7).Infof("%s executing", prefix)
+	logging.V(7).Infof("langhost[%v].GetProgramDependencies(%s) executing", h.runtime, prefix)
 	resp, err := h.client.GetProgramDependencies(h.ctx.Request(), &pulumirpc.GetProgramDependenciesRequest{
-		Project:                proj,
-		Pwd:                    info.Pwd,
-		Program:                info.Program,
 		TransitiveDependencies: transitiveDependencies,
 		Info:                   minfo,
 	})
@@ -395,27 +389,25 @@ func (h *langhost) GetProgramDependencies(info ProgramInfo, transitiveDependenci
 		})
 	}
 
-	logging.V(7).Infof("%s success: #versions=%d", prefix, len(results))
+	logging.V(7).Infof("%s success: #versions=%d", info, len(results))
 	return results, nil
 }
 
 func (h *langhost) RunPlugin(info RunPluginInfo) (io.Reader, io.Reader, context.CancelFunc, error) {
-	logging.V(7).Infof("langhost[%v].RunPlugin(pwd=%s,program=%s) executing",
-		h.runtime, info.Pwd, info.Program)
+	logging.V(7).Infof("langhost[%v].RunPlugin(%s) executing",
+		h.runtime, info.Info.String())
 
-	minfo, err := info.Marshal()
+	minfo, err := info.Info.Marshal()
 	if err != nil {
-		return nil, err
+		return nil, nil, nil, err
 	}
 
 	ctx, kill := context.WithCancel(h.ctx.Request())
 
 	resp, err := h.client.RunPlugin(ctx, &pulumirpc.RunPluginRequest{
-		Pwd:     info.Pwd,
-		Program: info.Program,
-		Args:    info.Args,
-		Env:     info.Env,
-		Info:    minfo,
+		Args: info.Args,
+		Env:  info.Env,
+		Info: minfo,
 	})
 	if err != nil {
 		// If there was an error starting the plugin kill the context for this request to ensure any lingering
