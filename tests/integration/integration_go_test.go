@@ -154,6 +154,29 @@ func TestNoLogError(t *testing.T) {
 	})
 }
 
+//nolint:paralleltest // ProgramTest calls t.Parallel()
+func TestConstructComponentWithIdOutputGo(t *testing.T) {
+	testDir := "construct_component_id_output"
+
+	// the component implementation is written as a simple provider in go
+	localProvider := integration.LocalDependency{
+		Package: "testcomponent", Path: filepath.Join(testDir, "testcomponent-go"),
+	}
+
+	// run go program against the component
+	integration.ProgramTest(t, &integration.ProgramTestOptions{
+		Dir: filepath.Join(testDir, "go"),
+		Dependencies: []string{
+			"github.com/pulumi/pulumi/sdk/v3",
+		},
+		LocalProviders: []integration.LocalDependency{localProvider},
+		Quick:          true,
+		ExtraRuntimeValidation: func(t *testing.T, stackInfo integration.RuntimeValidationStackInfo) {
+			assert.Equal(t, "42-hello", stackInfo.Outputs["id"])
+		},
+	})
+}
+
 // This checks that the PULUMI_GO_USE_RUN=true flag is triggering go run by checking the `exit status`
 // string is being emitted. This is a temporary fallback measure in case it breaks users and should
 // not be assumed to be stable.

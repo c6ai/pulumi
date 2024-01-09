@@ -756,6 +756,29 @@ func TestConstructMethodsPython(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // ProgramTest calls t.Parallel()
+func TestConstructComponentWithIdOutputPython(t *testing.T) {
+	testDir := "construct_component_id_output"
+
+	// the component implementation is written as a simple provider in go
+	localProvider := integration.LocalDependency{
+		Package: "testcomponent", Path: filepath.Join(testDir, "testcomponent-go"),
+	}
+
+	// run python program against the component
+	integration.ProgramTest(t, &integration.ProgramTestOptions{
+		Dir: filepath.Join(testDir, "python"),
+		Dependencies: []string{
+			filepath.Join("..", "..", "sdk", "python", "env", "src"),
+		},
+		LocalProviders: []integration.LocalDependency{localProvider},
+		Quick:          true,
+		ExtraRuntimeValidation: func(t *testing.T, stackInfo integration.RuntimeValidationStackInfo) {
+			assert.Equal(t, "42-hello", stackInfo.Outputs["id"])
+		},
+	})
+}
+
 func TestConstructMethodsUnknownPython(t *testing.T) {
 	t.Parallel()
 	testConstructMethodsUnknown(t, "python", filepath.Join("..", "..", "sdk", "python", "env", "src"))
