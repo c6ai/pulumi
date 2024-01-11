@@ -774,7 +774,19 @@ func TestConstructComponentWithIdOutputPython(t *testing.T) {
 		LocalProviders: []integration.LocalDependency{localProvider},
 		Quick:          true,
 		ExtraRuntimeValidation: func(t *testing.T, stackInfo integration.RuntimeValidationStackInfo) {
-			assert.Equal(t, "42-hello", stackInfo.Outputs["id"])
+			for _, resource := range stackInfo.Deployment.Resources {
+				if resource.Type == "testcomponent:index:Component" {
+					id, ok := resource.Outputs["id"].(string)
+					require.True(t, ok, "component should have an output called ID")
+					require.Equal(t, "42-hello", id, "component id output should be '42-hello'")
+				}
+
+				if resource.Type == "pulumi:pulumi:Stack" {
+					id, ok := resource.Outputs["id"].(string)
+					require.True(t, ok, "stack should have an output named 'id'")
+					require.Equal(t, "42-hello", id, "stack output 'id' should be '42-hello'")
+				}
+			}
 		},
 	})
 }
