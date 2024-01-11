@@ -811,7 +811,9 @@ result in the exception being re-thrown.
 """
 
 
-def transfer_properties(res: "Resource", props: "Inputs", custom: bool) -> Dict[str, Resolver]:
+def transfer_properties(
+    res: "Resource", props: "Inputs", custom: bool
+) -> Dict[str, Resolver]:
     from .. import Output  # pylint: disable=import-outside-toplevel
 
     resolvers: Dict[str, Resolver] = {}

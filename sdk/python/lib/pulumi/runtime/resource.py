@@ -712,7 +712,7 @@ def read_resource(
     (resolve_id, res.__dict__["id"]) = resource_output(res)
 
     # Like below, "transfer" all input properties onto unresolved futures on res.
-    custom = True # Reads are always for custom resources (non-components)
+    custom = True  # Reads are always for custom resources (non-components)
     resolvers = rpc.transfer_properties(res, props, custom)
 
     # Get the source position.
@@ -801,7 +801,7 @@ def read_resource(
             resp.properties,
             {},
             resolvers,
-            True, # Reads are always for custom resources (non-components)
+            True,  # Reads are always for custom resources (non-components)
             transform_using_type_metadata,
         )
 
